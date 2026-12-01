@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GHE Actions - VS Code 插件 UI & 交互示意图</title>
+  <style>
+    :root {
+      --bg-editor: #1e1e1e;
+      --bg-sidebar: #252526;
+      --bg-activity: #333333;
+      --bg-titlebar: #3c3c3c;
+      --bg-panel: #1e1e1e;
+      --bg-tab-inactive: #2d2d2d;
+      --bg-tab-active: #1e1e1e;
+      --bg-hover: #2a2d2e;
+      --bg-selected: #094771;
+      --bg-input: #3c3c3c;
+      --bg-card: #252526;
+      --bg-code: #181818;
+      --border: #3c3c3c;
+      --border-subtle: #2d2d2d;
+      --text: #cccccc;
+      --text-bright: #ffffff;
+      --text-muted: #858585;
+      --accent: #007acc;
+      --accent-hover: #1177bb;
+      --green: #3fb950;
+      --red: #f85149;
+      --yellow: #d29922;
+      --blue: #58a6ff;
+      --purple: #bc8cff;
+      --statusbar: #007acc;
+      --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: var(--bg-editor); color: var(--text); font-family: var(--font-ui); font-size: 13px; }
+
+    /* Layout Shell */
+    .vscode {
+      display: grid;
+      grid-template-rows: 32px 1fr 22px;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Titlebar */
+    .titlebar {
+      background: var(--bg-titlebar);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 12px;
+      color: #cccccc;
+      border-bottom: 1px solid #252526;
+      user-select: none;
+    }
+    .titlebar-left { display: flex; align-items: center; gap: 8px; }
+    .traffic-lights { display: flex; gap: 6px; margin-right: 6px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot.r { background: #ff5f56; }
+    .dot.y { background: #ffbd2e; }
+    .dot.g { background: #27c93f; }
+    .titlebar-center {
+      background: #2b2b2b;
+      border: 1px solid #454545;
+      border-radius: 5px;
+      padding: 2px 36px;
+      color: #d4d4d4;
+      font-size: 12px;
+    }
+    .titlebar-right { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-muted); }
+    .pill-ghe {
+      background: rgba(88, 166, 255, 0.14);
+      color: var(--blue);
+      border: 1px solid rgba(88, 166, 255, 0.35);
+      padding: 1px 8px;
+      border-radius: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    /* Middle Workbench */
+    .workbench {
+      display: grid;
+      grid-template-columns: 48px 290px 1fr;
+      min-height: 0;
+    }
+
+    /* Activity Bar */
+    .activity-bar {
+      background: var(--bg-activity);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 6px;
+      gap: 4px;
+      border-right: 1px solid #252526;
+    }
+    .act-btn {
+      width: 48px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #858585;
+      cursor: pointer;
+      position: relative;
+      border: none;
+      background: transparent;
+      font-size: 19px;
+    }
+    .act-btn:hover { color: #ffffff; }
+    .act-btn.active { color: #ffffff; }
+    .act-btn.active::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 4px; bottom: 4px;
+      width: 2px;
+      background: #ffffff;
+    }
+    .act-badge {
+      position: absolute;
+      right: 8px; bottom: 7px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 600;
+      min-width: 15px;
+      height: 15px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      user-select: none;
+    }
+    .sidebar-header {
+      height: 35px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      color: #bbbbbb;
+    }
+    .icon-actions { display: flex; gap: 4px; }
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: #cccccc;
+      cursor: pointer;
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+    }
+    .icon-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+
+    .repo-bar {
+      margin: 0 8px 8px;
+      padding: 6px 8px;
+      background: #1f1f20;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .repo-bar-top { display: flex; align-items: center; justify-content: space-between; color: #e0e0e0; font-weight: 600; }
+    .repo-bar-sub { color: var(--text-muted); font-family: var(--font-mono); font-size: 10.5px; display: flex; align-items: center; justify-content: space-between; }
+    .auth-ok { color: var(--green); }
+
+    .tree-scroll { flex: 1; overflow-y: auto; padding-bottom: 12px; }
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cccccc;
+      background: rgba(255,255,255,0.03);
+      border-top: 1px solid var(--border-subtle);
+      cursor: pointer;
+    }
+    .section-header:hover { background: rgba(255,255,255,0.06); }
+    .section-title { display: flex; align-items: center; gap: 5px; }
+
+    .tree-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 10px 5px 16px;
+      cursor: pointer;
+      font-size: 12.5px;
+      gap: 6px;
+    }
+    .tree-item:hover { background: var(--bg-hover); }
+    .tree-item.selected { background: var(--bg-selected); color: #ffffff; }
+    .tree-item-left { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+    .tree-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tree-sub { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+    .tree-item.selected .tree-sub { color: #cce6ff; }
+    .tree-hover-actions { display: none; gap: 2px; }
+    .tree-item:hover .tree-hover-actions,
+    .tree-item.selected .tree-hover-actions { display: flex; }
+
+    .tree-child {
+      padding: 4px 10px 4px 34px;
+      font-size: 12px;
+      color: #bdbdbd;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .tree-child:hover { background: var(--bg-hover); }
+
+    /* Status Icons */
+    .st { display: inline-flex; align-items: center; justify-content: center; width: 14px; font-size: 12px; flex-shrink: 0; }
+    .st-success { color: var(--green); }
+    .st-failure { color: var(--red); }
+    .st-running { color: var(--blue); animation: spin 1.2s linear infinite; }
+    .st-queued { color: var(--yellow); }
+    .st-waiting { color: var(--purple); }
+    .st-cancelled { color: var(--text-muted); }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .tag-waiting { background: rgba(188, 140, 255, 0.16); color: var(--purple); border: 1px solid rgba(188, 140, 255, 0.35); }
+
+    /* Approval Banner */
+    .approval-banner {
+      background: rgba(188, 140, 255, 0.08);
+      border: 1px solid rgba(188, 140, 255, 0.45);
+      border-left: 4px solid var(--purple);
+      border-radius: 5px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .approval-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .approval-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .approval-meta {
+      font-size: 12px;
+      color: #cccccc;
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .approval-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .approval-controls .input {
+      flex: 1;
+      min-width: 240px;
+    }
+    .approval-cmd {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #b794f4;
+      background: rgba(0,0,0,0.28);
+      padding: 6px 10px;
+      border-radius: 3px;
+      word-break: break-all;
+    }
+    .btn-approve { background: #238636; color: #ffffff; }
+    .btn-approve:hover { background: #2ea043; }
+
+    .tag {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: rgba(255,255,255,0.08);
+      color: #bbbbbb;
+      font-family: var(--font-mono);
+    }
+    .tag-dispatch { background: rgba(63, 185, 80, 0.14); color: var(--green); }
+
+    /* Main Area (Editor + Bottom Panel) */
+    .main-column {
+      display: grid;
+      grid-template-rows: 1fr 200px;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    /* Editor Tabs */
+    .editor-area {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg-editor);
+    }
+    .tabs {
+      height: 35px;
+      background: #252526;
+      display: flex;
+      align-items: stretch;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .tab {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 14px;
+      background: var(--bg-tab-inactive);
+      color: #969696;
+      border-right: 1px solid #252526;
+      cursor: pointer;
+      font-size: 12.5px;
+      white-space: nowrap;
+      border-top: 1px solid transparent;
+    }
+    .tab:hover { color: #ffffff; }
+    .tab.active {
+      background: var(--bg-tab-active);
+      color: #ffffff;
+      border-top: 1px solid var(--accent);
+    }
+
+    .editor-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 26px;
+    }
+
+    /* Webview Trigger Form */
+    .wv-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .wv-title { font-size: 18px; font-weight: 600; color: var(--text-bright); display: flex; align-items: center; gap: 10px; }
+    .wv-meta { margin-top: 5px; font-size: 12px; color: var(--text-muted); font-family: var(--font-mono); }
+
+    .preset-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .preset-label { font-size: 12px; color: var(--text-muted); }
+    .chip {
+      background: #2d2d30;
+      border: 1px solid #454545;
+      color: #d4d4d4;
+      padding: 4px 10px;
+      border-radius: 14px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: #fff; }
+    .chip.active { background: rgba(0, 122, 204, 0.22); border-color: var(--accent); color: #fff; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(220px, 1fr));
+      gap: 14px 18px;
+      max-width: 820px;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label {
+      font-size: 12px;
+      color: #dcdcdc;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .req { color: var(--red); }
+    .field-hint { font-size: 11px; color: var(--text-muted); }
+    .input, .select {
+      background: var(--bg-input);
+      border: 1px solid #4c4c4c;
+      color: #ffffff;
+      padding: 7px 10px;
+      border-radius: 3px;
+      font-size: 13px;
+      font-family: var(--font-ui);
+      outline: none;
+    }
+    .input:focus, .select:focus { border-color: var(--accent); }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      background: #252526;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .checkbox-row input { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+
+    /* Command Preview Box */
+    .cmd-box {
+      margin-top: 20px;
+      max-width: 820px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .cmd-box-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: #252526;
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .cmd-code {
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #9cdcfe;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .form-actions {
+      margin-top: 16px;
+      max-width: 820px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn {
+      padding: 7px 15px;
+      border-radius: 3px;
+      border: 1px solid transparent;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+    .btn-primary { background: var(--accent); color: #ffffff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: #3a3d41; color: #ffffff; border-color: #4c4c4c; }
+    .btn-secondary:hover { background: #45494e; }
+    .btn-danger { background: rgba(248, 81, 73, 0.16); color: var(--red); border-color: rgba(248, 81, 73, 0.4); }
+    .btn-danger:hover { background: rgba(248, 81, 73, 0.28); }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+    /* Run Detail View */
+    .run-layout {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 16px;
+      min-height: 300px;
+    }
+    .jobs-card, .logs-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .card-head {
+      padding: 8px 12px;
+      background: #2b2b2c;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .job-item {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+    }
+    .job-item:hover { background: var(--bg-hover); }
+    .job-item.active { background: var(--bg-selected); color: #fff; }
+    .log-stream {
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.6;
+      background: var(--bg-code);
+      flex: 1;
+      overflow-y: auto;
+      max-height: 360px;
+    }
+    .log-line { display: flex; gap: 10px; }
+    .log-ts { color: #6a6a6a; user-select: none; }
+    .log-ok { color: var(--green); }
+    .log-err { color: var(--red); }
+    .log-info { color: var(--blue); }
+    .log-warn { color: var(--yellow); }
+
+    /* Bottom Panel */
+    .bottom-panel {
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .panel-tabs {
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .panel-tab-list { display: flex; gap: 18px; }
+    .panel-tab {
+      font-size: 11px;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 8px 0;
+      border-bottom: 1px solid transparent;
+      text-transform: uppercase;
+    }
+    .panel-tab.active { color: #ffffff; border-bottom-color: var(--accent); }
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      background: #181818;
+    }
+    .cmd-log-entry { margin-bottom: 4px; }
+    .cmd-prompt { color: var(--green); }
+    .cmd-time { color: #6a6a6a; margin-right: 6px; }
+    .cmd-meta { color: #858585; margin-left: 8px; }
+
+    /* Status Bar */
+    .statusbar {
+      background: var(--statusbar);
+      color: #ffffff;
+      font-size: 11.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      user-select: none;
+    }
+    .status-group { display: flex; align-items: center; gap: 14px; }
+    .status-item { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+
+    /* Toast Notification */
+    .toast-wrap {
+      position: fixed;
+      right: 16px;
+      bottom: 34px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 99;
+    }
+    .toast {
+      background: #252526;
+      border: 1px solid #454545;
+      border-left: 3px solid var(--accent);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+      padding: 10px 14px;
+      border-radius: 3px;
+      width: 340px;
+      font-size: 12.5px;
+      animation: slideIn 0.2s ease-out;
+    }
+    .toast-title { font-weight: 600; color: #fff; margin-bottom: 4px; }
+    .toast-desc { color: #cccccc; font-size: 12px; }
+    @keyframes slideIn { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="vscode">
+    <!-- Title Bar -->
+    <div class="titlebar">
+      <div class="titlebar-left">
+        <div class="traffic-lights"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+        <span>payment-service — Visual Studio Code</span>
+      </div>
+      <div class="titlebar-center">GHE Actions 插件交互原型（基于 gh CLI）</div>
+      <div class="titlebar-right">
+        <span class="pill-ghe">GHE: ghe.corp.internal</span>
+        <span>可点击侧边栏与表单体验完整交互</span>
+      </div>
+    </div>
+
+    <!-- Workbench -->
+    <div class="workbench">
+      <!-- Activity Bar -->
+      <div class="activity-bar">
+        <button class="act-btn" title="资源管理器">📁</button>
+        <button class="act-btn" title="搜索">🔍</button>
+        <button class="act-btn" title="源代码管理">🌿</button>
+        <button class="act-btn active" title="GHE Actions">
+          ⚡
+          <span class="act-badge" id="runningBadge">1</span>
+        </button>
+        <button class="act-btn" title="扩展">🧩</button>
+      </div>
+
+      <!-- Sidebar TreeView -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <span>GHE ACTIONS</span>
+          <div class="icon-actions">
+            <button class="icon-btn" title="刷新 Workflows & Runs (gh workflow/run list)" onclick="refreshAll()">↻</button>
+            <button class="icon-btn" title="检查 gh auth status" onclick="checkAuth()">🔑</button>
+            <button class="icon-btn" title="打开 GHE Actions 网页" onclick="openExternal()">↗</button>
+          </div>
+        </div>
+
+        <div class="repo-bar">
+          <div class="repo-bar-top">
+            <span>platform/payment-service</span>
+            <span class="auth-ok">● gh 已认证</span>
+          </div>
+          <div class="repo-bar-sub">
+            <span>ghe.corp.internal</span>
+            <span>branch: release/v2.4</span>
+          </div>
+        </div>
+
+        <div class="tree-scroll">
+          <!-- Pending Approvals Section -->
+          <div class="section-header" onclick="toggleSection('approvalList')">
+            <span class="section-title"><span>▾</span> PENDING APPROVALS</span>
+            <span class="tag tag-waiting" id="approvalCount">1</span>
+          </div>
+          <div id="approvalList"></div>
+
+          <!-- Workflows Section -->
+          <div class="section-header" onclick="toggleSection('wfList')">
+            <span class="section-title"><span>▾</span> WORKFLOWS</span>
+            <span class="tag" id="wfCount">4</span>
+          </div>
+          <div id="wfList"></div>
+
+          <!-- Recent Runs Section -->
+          <div class="section-header" onclick="toggleSection('runList')">
+            <span class="section-title"><span>▾</span> RECENT RUNS</span>
+            <span class="tag" id="runCount">4</span>
+          </div>
+          <div id="runList"></div>
+        </div>
+      </aside>
+
+      <!-- Main Editor + Bottom Panel -->
+      <div class="main-column">
+        <main class="editor-area">
+          <div class="tabs">
+            <div class="tab active" id="tabTrigger" onclick="switchEditorTab('trigger')">
+              <span>▶</span><span id="tabTriggerTitle">运行: Deploy to Staging / Prod</span>
+            </div>
+            <div class="tab" id="tabRun" onclick="switchEditorTab('run')">
+              <span id="tabRunIcon">●</span><span id="tabRunTitle">Run #1042 · Deploy</span>
+            </div>
+          </div>
+
+          <!-- View 1: Trigger Workflow Webview -->
+          <section class="editor-body" id="viewTrigger">
+            <div class="wv-header">
+              <div>
+                <div class="wv-title">
+                  <span>▶ 触发 Workflow：</span>
+                  <span id="formWfName">Deploy to Staging / Prod</span>
+                  <span class="tag tag-dispatch">workflow_dispatch</span>
+                </div>
+                <div class="wv-meta" id="formWfMeta">
+                  文件: .github/workflows/deploy.yml &nbsp;|&nbsp; 目标: ghe.corp.internal/platform/payment-service
+                </div>
+              </div>
+              <button class="btn btn-secondary btn-sm" onclick="toast('已打开 YAML', '在编辑器中定位到 .github/workflows/' + currentWf.file)">
+                查看 YAML
+              </button>
+            </div>
+
+            <!-- Presets / History -->
+            <div class="preset-bar">
+              <span class="preset-label">参数预设（自动记忆）：</span>
+              <button class="chip active" onclick="applyPreset('last', this)">🕘 上次执行参数</button>
+              <button class="chip" onclick="applyPreset('staging', this)">🧪 Staging 快速发布</button>
+              <button class="chip" onclick="applyPreset('prod', this)">🚀 Prod 灰度演练</button>
+            </div>
+
+            <!-- Dynamic Inputs Form -->
+            <div class="form-grid" id="dynamicForm"></div>
+
+            <!-- Real-time gh command preview -->
+            <div class="cmd-box">
+              <div class="cmd-box-head">
+                <span>即将执行的 gh CLI 命令（实时预览）</span>
+                <button class="btn btn-secondary btn-sm" onclick="copyCmd()">复制命令</button>
+              </div>
+              <div class="cmd-code" id="cmdPreview"></div>
+            </div>
+
+            <div class="form-actions">
+              <button class="btn btn-primary" onclick="triggerWorkflow()">▶ 立即触发执行 (gh workflow run)</button>
+              <button class="btn btn-secondary" onclick="triggerWorkflow(true)">▶ 触发并实时 Watch 日志</button>
+            </div>
+          </section>
+
+          <!-- View 2: Run Detail & Logs -->
+          <section class="editor-body hidden" id="viewRun">
+            <div class="wv-header">
+              <div>
+                <div class="wv-title">
+                  <span id="runDetailIcon" class="st st-running">◐</span>
+                  <span id="runDetailTitle">#1042 Deploy to Staging / Prod</span>
+                  <span class="tag" id="runDetailStatus">in_progress</span>
+                </div>
+                <div class="wv-meta" id="runDetailMeta">
+                  分支: release/v2.4 &nbsp;|&nbsp; 触发人: tanding &nbsp;|&nbsp; 事件: workflow_dispatch &nbsp;|&nbsp; 耗时: 1m 18s
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-secondary btn-sm" onclick="watchCurrentRun()">📺 Terminal Watch</button>
+                <button class="btn btn-secondary btn-sm" onclick="rerunCurrent(true)">↻ 仅重跑失败</button>
+                <button class="btn btn-danger btn-sm" onclick="cancelCurrentRun()">✕ 取消运行</button>
+                <button class="btn btn-secondary btn-sm" onclick="openExternal()">↗ GHE 网页</button>
+              </div>
+            </div>
+
+            <!-- Pending Approval Banner (shown when status === 'waiting') -->
+            <div id="approvalBanner" class="approval-banner hidden"></div>
+
+            <div class="run-layout">
+              <div class="jobs-card">
+                <div class="card-head">
+                  <span>Jobs</span>
+                  <span class="tag" id="jobCount">3</span>
+                </div>
+                <div id="jobsList"></div>
+              </div>
+
+              <div class="logs-card">
+                <div class="card-head">
+                  <span id="logJobTitle">日志输出（gh run view --log）</span>
+                  <div style="display:flex; gap:8px; align-items:center;">
+                    <label style="font-weight:400; font-size:11.5px; cursor:pointer; display:flex; align-items:center; gap:4px;">
+                      <input type="checkbox" id="onlyFailedCheck" onchange="renderRunLogs()" /> 仅看错误 (--log-failed)
+                    </label>
+                  </div>
+                </div>
+                <div class="log-stream" id="logStream"></div>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <!-- Bottom Panel: Output / Terminal -->
+        <section class="bottom-panel">
+          <div class="panel-tabs">
+            <div class="panel-tab-list">
+              <div class="panel-tab active" id="pTabOutput" onclick="switchPanel('output')">Output · GHE Actions (gh 审计日志)</div>
+              <div class="panel-tab" id="pTabTerm" onclick="switchPanel('term')">Terminal · gh run watch</div>
+            </div>
+            <button class="icon-btn" title="清空输出" onclick="clearPanel()">🗑</button>
+          </div>
+          <div class="panel-body" id="panelOutput"></div>
+          <div class="panel-body hidden" id="panelTerm"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Status Bar -->
+    <footer class="statusbar">
+      <div class="status-group">
+        <span class="status-item" onclick="checkAuth()">⚡ GHE: ghe.corp.internal (tanding)</span>
+        <span class="status-item">🌿 release/v2.4</span>
+        <span class="status-item" id="statusWaiting" onclick="jumpToFirstWaiting()">🛡 1 个待审批</span>
+        <span class="status-item" id="statusRunning">◐ 1 个 Action 运行中</span>
+      </div>
+      <div class="status-group">
+        <span class="status-item">gh v2.65.0</span>
+        <span class="status-item">GHE Actions Extension Prototype</span>
+      </div>
+    </footer>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script>
+    const GHE_HOST = "ghe.corp.internal";
+    const OWNER_REPO = "platform/payment-service";
+    const REPO = `${GHE_HOST}/${OWNER_REPO}`;
+
+    const workflows = [
+      {
+        id: "deploy",
+        name: "Deploy to Staging / Prod",
+        file: "deploy.yml",
+        dispatch: true,
+        defaultBranch: "release/v2.4",
+        inputs: [
+          { key: "environment", label: "部署环境 (environment)", type: "choice", options: ["staging", "canary", "production"], value: "staging", required: true },
+          { key: "version_tag", label: "发布版本 (version_tag)", type: "string", value: "v2.4.1-rc3", required: true, hint: "对应 Docker 镜像 Tag" },
+          { key: "extra_flags", label: "附加参数 (extra_flags)", type: "string", value: "--skip-migration=false", required: false },
+          { key: "dry_run", label: "演练模式 (dry_run)", type: "boolean", value: false, hint: "仅校验变更不实际下发流量" },
+          { key: "notify_feishu", label: "发送群通知 (notify_feishu)", type: "boolean", value: true }
+        ]
+      },
+      {
+        id: "ci",
+        name: "CI Build & Unit Tests",
+        file: "ci.yml",
+        dispatch: true,
+        defaultBranch: "main",
+        inputs: [
+          { key: "run_coverage", label: "生成覆盖率报告 (run_coverage)", type: "boolean", value: true },
+          { key: "go_version", label: "Go 版本 (go_version)", type: "choice", options: ["1.22", "1.23"], value: "1.23" }
+        ]
+      },
+      {
+        id: "e2e",
+        name: "E2E Regression Suite",
+        file: "e2e.yml",
+        dispatch: true,
+        defaultBranch: "release/v2.4",
+        inputs: [
+          { key: "suite", label: "测试集 (suite)", type: "choice", options: ["smoke", "payment-core", "full"], value: "payment-core", required: true },
+          { key: "parallel", label: "并发数 (parallel)", type: "string", value: "4" }
+        ]
+      },
+      {
+        id: "codeql",
+        name: "Security Scan (Scheduled)",
+        file: "codeql.yml",
+        dispatch: false,
+        defaultBranch: "main",
+        inputs: []
+      }
+    ];
+
+    let runs = [
+      {
+        id: 1043,
+        wfId: "deploy",
+        wfName: "Deploy to Staging / Prod",
+        branch: "main",
+        status: "waiting",
+        actor: "wangjun",
+        duration: "等待审批 6m",
+        pendingApproval: {
+          envId: 882104,
+          envName: "production",
+          reviewers: ["@release-leads", "@tanding"],
+          canApprove: true,
+          requestedAt: "10:55:10",
+          comment: "灰度指标正常，P99 < 45ms，同意发布 v2.4.0"
+        },
+        jobs: [
+          { name: "build-and-verify", status: "success", duration: "1m 05s", logs: [
+            { ts: "10:54:05", level: "info", msg: "Checkout platform/payment-service@main (commit a91e4f2)" },
+            { ts: "10:54:48", level: "ok", msg: "✓ Image registry.corp.internal/payment:v2.4.0 signed & verified" },
+            { ts: "10:55:10", level: "ok", msg: "✓ Security policy & SBOM checks passed" }
+          ]},
+          { name: "deploy-production", status: "waiting", duration: "待审批", logs: [
+            { ts: "10:55:10", level: "warn", msg: "⏸ Waiting for manual approval on environment [production]" },
+            { ts: "10:55:10", level: "info", msg: "Required reviewers: @release-leads, @tanding" },
+            { ts: "10:55:10", level: "info", msg: "Use the approval banner above to Approve or Reject via gh api." }
+          ]},
+          { name: "post-release-check", status: "queued", duration: "-", logs: [
+            { ts: "10:55:10", level: "info", msg: "Waiting for deploy-production..." }
+          ]}
+        ]
+      },
+      {
+        id: 1042,
+        wfId: "deploy",
+        wfName: "Deploy to Staging / Prod",
+        branch: "release/v2.4",
+        status: "in_progress",
+        actor: "tanding",
+        duration: "1m 18s",
+        jobs: [
+          { name: "build-image", status: "success", duration: "42s", logs: [
+            { ts: "10:51:02", level: "info", msg: "Checkout platform/payment-service@release/v2.4" },
+            { ts: "10:51:18", level: "info", msg: "Building docker image registry.corp.internal/payment:v2.4.1-rc3" },
+            { ts: "10:51:44", level: "ok", msg: "✓ Pushed image digest sha256:9f82a1c4..." }
+          ]},
+          { name: "deploy-staging", status: "in_progress", duration: "36s", logs: [
+            { ts: "10:51:46", level: "info", msg: "helm upgrade --install payment-svc ./charts -n staging" },
+            { ts: "10:52:04", level: "warn", msg: "Waiting for rollout: 2/3 replicas ready..." },
+            { ts: "10:52:19", level: "info", msg: "Healthcheck /healthz -> 200 OK" }
+          ]},
+          { name: "smoke-test", status: "queued", duration: "-", logs: [
+            { ts: "10:52:20", level: "info", msg: "Waiting for job deploy-staging to complete..." }
+          ]}
+        ]
+      },
+      {
+        id: 1041,
+        wfId: "e2e",
+        wfName: "E2E Regression Suite",
+        branch: "release/v2.4",
+        status: "failure",
+        actor: "tanding",
+        duration: "4m 05s",
+        jobs: [
+          { name: "setup-env", status: "success", duration: "50s", logs: [
+            { ts: "10:31:01", level: "ok", msg: "✓ Ephemeral test DB seeded" }
+          ]},
+          { name: "run-payment-core", status: "failure", duration: "3m 15s", logs: [
+            { ts: "10:32:10", level: "info", msg: "Running suite: payment-core (42 cases)" },
+            { ts: "10:34:41", level: "err", msg: "FAIL TestRefundIdempotency: expected HTTP 200, got 504 Gateway Timeout" },
+            { ts: "10:34:42", level: "err", msg: "Error: Process completed with exit code 1." }
+          ]}
+        ]
+      },
+      {
+        id: 1040,
+        wfId: "ci",
+        wfName: "CI Build & Unit Tests",
+        branch: "main",
+        status: "success",
+        actor: "liwei",
+        duration: "2m 11s",
+        jobs: [
+          { name: "lint-and-test", status: "success", duration: "2m 11s", logs: [
+            { ts: "09:40:12", level: "ok", msg: "✓ golangci-lint passed (0 issues)" },
+            { ts: "09:41:55", level: "ok", msg: "✓ go test ./... passed (coverage: 84.2%)" }
+          ]}
+        ]
+      }
+    ];
+
+    let currentWf = workflows[0];
+    let currentBranch = currentWf.defaultBranch;
+    let currentRunId = 1043;
+    let currentJobIdx = 1;
+    let expandedRuns = new Set([1043, 1042]);
+
+    function statusIcon(st) {
+      if (st === "success") return `<span class="st st-success">✓</span>`;
+      if (st === "failure") return `<span class="st st-failure">✕</span>`;
+      if (st === "in_progress") return `<span class="st st-running">◐</span>`;
+      if (st === "queued") return `<span class="st st-queued">◷</span>`;
+      if (st === "waiting") return `<span class="st st-waiting">🛡</span>`;
+      return `<span class="st st-cancelled">⊘</span>`;
+    }
+
+    function nowStr() {
+      const d = new Date();
+      return d.toTimeString().slice(0, 8);
+    }
+
+    function logGh(cmd, meta = "exit 0 · 180ms") {
+      const el = document.getElementById("panelOutput");
+      const div = document.createElement("div");
+      div.className = "cmd-log-entry";
+      div.innerHTML = `<span class="cmd-time">[${nowStr()}]</span><span class="cmd-prompt">$</span> ${escapeHtml(cmd)} <span class="cmd-meta">(${meta})</span>`;
+      el.appendChild(div);
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function logTerm(line, cls = "") {
+      const el = document.getElementById("panelTerm");
+      const div = document.createElement("div");
+      div.className = cls;
+      div.textContent = line;
+      el.appendChild(div);
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+
+    function toast(title, desc) {
+      const wrap = document.getElementById("toastWrap");
+      const t = document.createElement("div");
+      t.className = "toast";
+      t.innerHTML = `<div class="toast-title">${escapeHtml(title)}</div><div class="toast-desc">${escapeHtml(desc)}</div>`;
+      wrap.appendChild(t);
+      setTimeout(() => t.remove(), 3500);
+    }
+
+    function renderSidebar() {
+      const waitingRuns = runs.filter(r => r.status === "waiting" && r.pendingApproval);
+      const appEl = document.getElementById("approvalList");
+      if (!waitingRuns.length) {
+        appEl.innerHTML = `<div style="padding:6px 16px;font-size:11.5px;color:#858585;">当前无待审批部署</div>`;
+      } else {
+        appEl.innerHTML = waitingRuns.map(r => `
+          <div class="tree-item ${r.id === currentRunId ? 'selected' : ''}" onclick="openRun(${r.id}, 1)">
+            <div class="tree-item-left">
+              ${statusIcon("waiting")}
+              <span class="tree-label">#${r.id} [${r.pendingApproval.envName}] ${r.wfName}</span>
+            </div>
+            <span class="tag tag-waiting">去审批</span>
+          </div>
+        `).join("");
+      }
+      document.getElementById("approvalCount").textContent = waitingRuns.length;
+
+      const wfEl = document.getElementById("wfList");
+      wfEl.innerHTML = workflows.map(wf => `
+        <div class="tree-item ${wf.id === currentWf.id ? 'selected' : ''}" onclick="selectWorkflow('${wf.id}')">
+          <div class="tree-item-left">
+            <span class="st">${wf.dispatch ? '⚡' : '🕒'}</span>
+            <span class="tree-label" title="${wf.file}">${wf.name}</span>
+          </div>
+          <div class="tree-hover-actions">
+            ${wf.dispatch
+              ? `<button class="icon-btn" title="配置参数并运行" onclick="event.stopPropagation(); selectWorkflow('${wf.id}', true)">▶</button>`
+              : `<span class="tag">cron</span>`}
+          </div>
+        </div>
+      `).join("");
+      document.getElementById("wfCount").textContent = workflows.length;
+
+      const runEl = document.getElementById("runList");
+      runEl.innerHTML = runs.map(r => {
+        const exp = expandedRuns.has(r.id);
+        const jobsHtml = exp ? r.jobs.map((j, idx) => `
+          <div class="tree-child" onclick="openRun(${r.id}, ${idx})">
+            <span style="display:flex;align-items:center;gap:6px;">${statusIcon(j.status)} ${j.name}</span>
+            <span class="tree-sub">${j.duration}</span>
+          </div>
+        `).join("") : "";
+        return `
+          <div class="tree-item ${r.id === currentRunId ? 'selected' : ''}" onclick="toggleRunExpand(${r.id}); openRun(${r.id}, ${r.status === 'waiting' ? 1 : 0})">
+            <div class="tree-item-left">
+              <span style="font-size:10px;color:#858585;">${exp ? '▾' : '▸'}</span>
+              ${statusIcon(r.status)}
+              <span class="tree-label">#${r.id} ${r.wfName}</span>
+            </div>
+            <span class="tree-sub">${r.branch}</span>
+          </div>
+          ${jobsHtml}
+        `;
+      }).join("");
+      document.getElementById("runCount").textContent = runs.length;
+
+      const runningCount = runs.filter(r => r.status === "in_progress" || r.status === "queued").length;
+      const badgeTotal = runningCount + waitingRuns.length;
+      document.getElementById("runningBadge").textContent = badgeTotal;
+      document.getElementById("runningBadge").style.display = badgeTotal ? "flex" : "none";
+      document.getElementById("statusWaiting").textContent = waitingRuns.length ? `🛡 ${waitingRuns.length} 个待审批` : "🛡 无待审批";
+      document.getElementById("statusRunning").textContent = runningCount ? `◐ ${runningCount} 个 Action 运行中` : "✓ 无运行中任务";
+    }
+
+    function jumpToFirstWaiting() {
+      const r = runs.find(x => x.status === "waiting");
+      if (r) openRun(r.id, 1);
+      else toast("无待审批任务", "所有需要审批的部署均已处理");
+    }
+
+    function toggleSection(id) {
+      document.getElementById(id).classList.toggle("hidden");
+    }
+
+    function toggleRunExpand(id) {
+      if (expandedRuns.has(id)) expandedRuns.delete(id);
+      else expandedRuns.add(id);
+      renderSidebar();
+    }
+
+    function selectWorkflow(id, openTab = true) {
+      const wf = workflows.find(w => w.id === id);
+      if (!wf) return;
+      if (!wf.dispatch) {
+        toast("无法手动触发", `${wf.file} 未配置 on: workflow_dispatch，仅支持查看历史记录。`);
+        return;
+      }
+      currentWf = wf;
+      currentBranch = wf.defaultBranch;
+      renderForm();
+      renderSidebar();
+      if (openTab) switchEditorTab("trigger");
+      logGh(`cat .github/workflows/${wf.file}  # 解析 workflow_dispatch.inputs`, "local · 4ms");
+    }
+
+    function renderForm() {
+      document.getElementById("tabTriggerTitle").textContent = `运行: ${currentWf.name}`;
+      document.getElementById("formWfName").textContent = currentWf.name;
+      document.getElementById("formWfMeta").textContent = `文件: .github/workflows/${currentWf.file}  |  目标: ${REPO}`;
+
+      const form = document.getElementById("dynamicForm");
+      let html = `
+        <div class="field full">
+          <label>目标分支 / Tag (--ref) <span class="req">*</span></label>
+          <select class="select" id="branchSelect" onchange="currentBranch=this.value; updateCmdPreview()">
+            ${["release/v2.4", "main", "feat/ghe-actions", "hotfix/payment-timeout"].map(b =>
+              `<option value="${b}" ${b === currentBranch ? 'selected' : ''}>${b}${b === 'release/v2.4' ? ' (当前本地分支)' : ''}</option>`
+            ).join("")}
+          </select>
+        </div>
+      `;
+
+      html += currentWf.inputs.map((inp, idx) => {
+        if (inp.type === "choice") {
+          return `
+            <div class="field">
+              <label>${inp.label} ${inp.required ? '<span class="req">*</span>' : ''}</label>
+              <select class="select" onchange="updateInput(${idx}, this.value)">
+                ${inp.options.map(o => `<option value="${o}" ${o === inp.value ? 'selected' : ''}>${o}</option>`).join("")}
+              </select>
+            </div>
+          `;
+        }
+        if (inp.type === "boolean") {
+          return `
+            <div class="field">
+              <label>${inp.label}</label>
+              <label class="checkbox-row">
+                <input type="checkbox" ${inp.value ? 'checked' : ''} onchange="updateInput(${idx}, this.checked)" />
+                <span>${inp.value ? 'true' : 'false'}${inp.hint ? ' — ' + inp.hint : ''}</span>
+              </label>
+            </div>
+          `;
+        }
+        return `
+          <div class="field">
+            <label>${inp.label} ${inp.required ? '<span class="req">*</span>' : ''}</label>
+            <input class="input" type="text" value="${escapeHtml(inp.value)}" oninput="updateInput(${idx}, this.value)" />
+            ${inp.hint ? `<span class="field-hint">${inp.hint}</span>` : ''}
+          </div>
+        `;
+      }).join("");
+
+      form.innerHTML = html;
+      updateCmdPreview();
+    }
+
+    function updateInput(idx, val) {
+      currentWf.inputs[idx].value = val;
+      if (currentWf.inputs[idx].type === "boolean") renderForm();
+      else updateCmdPreview();
+    }
+
+    function buildGhCommand() {
+      const parts = [
+        "gh workflow run",
+        currentWf.file,
+        `-R ${REPO}`,
+        `--ref ${currentBranch}`
+      ];
+      for (const inp of currentWf.inputs) {
+        if (inp.value !== "" && inp.value !== undefined) {
+          parts.push(`-f ${inp.key}=${inp.value}`);
+        }
+      }
+      return parts.join(" \\\n  ");
+    }
+
+    function buildGhCommandSingleLine() {
+      return buildGhCommand().replace(/ \\\n  /g, " ");
+    }
+
+    function updateCmdPreview() {
+      document.getElementById("cmdPreview").textContent = buildGhCommand();
+    }
+
+    function applyPreset(name, btn) {
+      document.querySelectorAll(".preset-bar .chip").forEach(c => c.classList.remove("active"));
+      btn.classList.add("active");
+      if (currentWf.id !== "deploy") {
+        toast("预设已应用", "已恢复该 Workflow 的历史参数");
+        return;
+      }
+      if (name === "staging") {
+        currentBranch = "release/v2.4";
+        currentWf.inputs[0].value = "staging";
+        currentWf.inputs[1].value = "v2.4.1-rc4";
+        currentWf.inputs[3].value = false;
+      } else if (name === "prod") {
+        currentBranch = "main";
+        currentWf.inputs[0].value = "production";
+        currentWf.inputs[1].value = "v2.4.0";
+        currentWf.inputs[3].value = true;
+      } else {
+        currentBranch = "release/v2.4";
+        currentWf.inputs[0].value = "staging";
+        currentWf.inputs[1].value = "v2.4.1-rc3";
+        currentWf.inputs[3].value = false;
+      }
+      renderForm();
+    }
+
+    function copyCmd() {
+      navigator.clipboard?.writeText(buildGhCommandSingleLine());
+      toast("已复制命令", "可直接粘贴到任意终端运行");
+    }
+
+    function triggerWorkflow(andWatch = false) {
+      const cmd = buildGhCommandSingleLine();
+      logGh(cmd, "exit 0 · 420ms");
+
+      const envInput = currentWf.inputs.find(i => i.key === "environment");
+      const needsApproval = envInput && envInput.value === "production";
+
+      const newId = runs[0].id + 1;
+      const newRun = {
+        id: newId,
+        wfId: currentWf.id,
+        wfName: currentWf.name,
+        branch: currentBranch,
+        status: "in_progress",
+        actor: "tanding",
+        duration: "0m 02s",
+        jobs: [
+          { name: "prepare", status: "in_progress", duration: "2s", logs: [
+            { ts: nowStr(), level: "info", msg: `Triggered via gh CLI on ${REPO} (${currentBranch})` },
+            { ts: nowStr(), level: "info", msg: "Waiting for GHE self-hosted runner [linux-x64-internal]..." }
+          ]},
+          { name: needsApproval ? "deploy-production" : "execute", status: "queued", duration: "-", logs: [
+            { ts: nowStr(), level: "info", msg: "Queued..." }
+          ]}
+        ]
+      };
+      runs.unshift(newRun);
+      expandedRuns.add(newId);
+      renderSidebar();
+      openRun(newId, 0);
+      toast(`已触发 #${newId}`, `${currentWf.name} (${currentBranch})`);
+
+      if (andWatch) watchCurrentRun();
+
+      // Simulate progress
+      setTimeout(() => {
+        if (newRun.status === "cancelled") return;
+        newRun.jobs[0].status = "success";
+        newRun.jobs[0].duration = "6s";
+        newRun.jobs[0].logs.push({ ts: nowStr(), level: "ok", msg: "✓ Runner acquired & artifacts prepared" });
+
+        if (needsApproval) {
+          newRun.status = "waiting";
+          newRun.duration = "等待审批";
+          newRun.pendingApproval = {
+            envId: 882104,
+            envName: "production",
+            reviewers: ["@release-leads", "@tanding"],
+            canApprove: true,
+            requestedAt: nowStr(),
+            comment: ""
+          };
+          newRun.jobs[1].status = "waiting";
+          newRun.jobs[1].duration = "待审批";
+          newRun.jobs[1].logs = [
+            { ts: nowStr(), level: "warn", msg: "⏸ Deployment to [production] requires approval from @release-leads or @tanding" }
+          ];
+          logGh(`gh api --hostname ${GHE_HOST} repos/${OWNER_REPO}/actions/runs/${newId}/pending_deployments`, "exit 0 · 145ms");
+          if (andWatch) logTerm(`⏸ Run #${newId} is waiting for approval on environment [production]`, "log-warn");
+          renderSidebar();
+          if (currentRunId === newId) { currentJobIdx = 1; renderRunDetail(); }
+          toast(`Run #${newId} 等待审批`, `production 环境需要审批后才会继续执行`);
+          return;
+        }
+
+        newRun.jobs[1].status = "in_progress";
+        newRun.jobs[1].duration = "4s";
+        newRun.jobs[1].logs = [
+          { ts: nowStr(), level: "info", msg: `Running ${currentWf.file} steps...` },
+          { ts: nowStr(), level: "info", msg: "Applying configuration to target environment..." }
+        ];
+        newRun.duration = "0m 10s";
+        if (andWatch) logTerm(`✓ prepare (6s)  |  ◐ execute running...`, "log-info");
+        renderSidebar();
+        if (currentRunId === newId) renderRunDetail();
+      }, 2200);
+
+      if (!needsApproval) {
+        setTimeout(() => {
+          if (newRun.status === "cancelled") return;
+          newRun.jobs[1].status = "success";
+          newRun.jobs[1].duration = "12s";
+          newRun.jobs[1].logs.push({ ts: nowStr(), level: "ok", msg: "✓ Workflow completed successfully!" });
+          newRun.status = "success";
+          newRun.duration = "0m 18s";
+          if (andWatch) logTerm(`✓ Run #${newId} completed with status: success`, "log-ok");
+          renderSidebar();
+          if (currentRunId === newId) renderRunDetail();
+          toast(`Run #${newId} 执行成功`, `${newRun.wfName} 已完成`);
+        }, 5000);
+      }
+    }
+
+    function openRun(id, jobIdx = 0) {
+      currentRunId = id;
+      currentJobIdx = jobIdx;
+      const r = runs.find(x => x.id === id);
+      renderRunDetail();
+      renderSidebar();
+      switchEditorTab("run");
+      logGh(`gh run view ${id} -R ${REPO} --json status,conclusion,jobs`, "exit 0 · 210ms");
+      if (r && r.status === "waiting") {
+        logGh(`gh api --hostname ${GHE_HOST} repos/${OWNER_REPO}/actions/runs/${id}/pending_deployments`, "exit 0 · 130ms");
+      }
+    }
+
+    function renderRunDetail() {
+      const r = runs.find(x => x.id === currentRunId);
+      if (!r) return;
+      document.getElementById("tabRunTitle").textContent = `Run #${r.id} · ${r.wfName.slice(0, 14)}`;
+      document.getElementById("runDetailIcon").outerHTML = statusIcon(r.status).replace('class="st', 'id="runDetailIcon" class="st');
+      document.getElementById("runDetailTitle").textContent = `#${r.id} ${r.wfName}`;
+      const stEl = document.getElementById("runDetailStatus");
+      stEl.textContent = r.status === "waiting" ? "waiting (待审批)" : r.status;
+      stEl.className = r.status === "waiting" ? "tag tag-waiting" : "tag";
+      document.getElementById("runDetailMeta").textContent = `分支: ${r.branch}  |  触发人: ${r.actor}  |  事件: workflow_dispatch  |  耗时: ${r.duration}`;
+      document.getElementById("jobCount").textContent = r.jobs.length;
+
+      renderApprovalBanner(r);
+
+      const jobsEl = document.getElementById("jobsList");
+      jobsEl.innerHTML = r.jobs.map((j, i) => `
+        <div class="job-item ${i === currentJobIdx ? 'active' : ''}" onclick="currentJobIdx=${i}; renderRunDetail()">
+          <span style="display:flex;align-items:center;gap:7px;">${statusIcon(j.status)} ${j.name}</span>
+          <span style="font-size:11px;opacity:0.75;">${j.duration}</span>
+        </div>
+      `).join("");
+
+      renderRunLogs();
+    }
+
+    function buildApprovalApiCmd(r, state, comment) {
+      const safeComment = (comment || "").replace(/"/g, '\\"');
+      return `gh api --hostname ${GHE_HOST} --method POST repos/${OWNER_REPO}/actions/runs/${r.id}/pending_deployments -F "environment_ids[]=${r.pendingApproval.envId}" -f state=${state} -f comment="${safeComment}"`;
+    }
+
+    function renderApprovalBanner(r) {
+      const banner = document.getElementById("approvalBanner");
+      if (r.status !== "waiting" || !r.pendingApproval) {
+        banner.classList.add("hidden");
+        banner.innerHTML = "";
+        return;
+      }
+      const p = r.pendingApproval;
+      banner.classList.remove("hidden");
+      banner.innerHTML = `
+        <div class="approval-head">
+          <div class="approval-title">
+            <span>🛡</span>
+            <span>部署审批拦截：环境 <span class="tag tag-waiting">${escapeHtml(p.envName)}</span> 等待人工确认</span>
+          </div>
+          <span class="tag" style="color:var(--green);">当前账号 (tanding) 具备审批权限</span>
+        </div>
+        <div class="approval-meta">
+          <span>Environment ID: <code>${p.envId}</code></span>
+          <span>审批人: ${p.reviewers.join(", ")}</span>
+          <span>进入等待时间: ${p.requestedAt}</span>
+        </div>
+        <div class="approval-controls">
+          <input class="input" id="approvalCommentInput" type="text" placeholder="输入审批意见（将写入 GHE 审计记录）..." value="${escapeHtml(p.comment || '')}" oninput="updateApprovalComment(this.value)" />
+          <button class="btn btn-approve" onclick="submitApproval('approved')">✓ 批准部署 (Approve)</button>
+          <button class="btn btn-danger" onclick="submitApproval('rejected')">✕ 拒绝部署 (Reject)</button>
+        </div>
+        <div class="approval-cmd" id="approvalCmdPreview">${escapeHtml(buildApprovalApiCmd(r, "approved", p.comment))}</div>
+      `;
+    }
+
+    function updateApprovalComment(val) {
+      const r = runs.find(x => x.id === currentRunId);
+      if (!r || !r.pendingApproval) return;
+      r.pendingApproval.comment = val;
+      const el = document.getElementById("approvalCmdPreview");
+      if (el) el.textContent = buildApprovalApiCmd(r, "approved", val);
+    }
+
+    function submitApproval(state) {
+      const r = runs.find(x => x.id === currentRunId);
+      if (!r || !r.pendingApproval) return;
+      const comment = r.pendingApproval.comment || (state === "approved" ? "Approved via VS Code" : "Rejected via VS Code");
+      const cmd = buildApprovalApiCmd(r, state, comment);
+      logGh(cmd, "exit 0 · 285ms");
+
+      const waitJob = r.jobs.find(j => j.status === "waiting") || r.jobs[1];
+      if (state === "rejected") {
+        r.status = "failure";
+        r.duration = "审批已拒绝";
+        if (waitJob) {
+          waitJob.status = "failure";
+          waitJob.duration = "已拒绝";
+          waitJob.logs.push({ ts: nowStr(), level: "err", msg: `✕ Deployment rejected by @tanding: "${comment}"` });
+        }
+        r.jobs.forEach(j => { if (j.status === "queued") j.status = "cancelled"; });
+        delete r.pendingApproval;
+        renderSidebar();
+        renderRunDetail();
+        toast(`已拒绝 Run #${r.id}`, `生产发布已终止：${comment}`);
+        return;
+      }
+
+      // Approved -> resume execution
+      r.status = "in_progress";
+      r.duration = "审批通过，部署中...";
+      if (waitJob) {
+        waitJob.status = "in_progress";
+        waitJob.duration = "3s";
+        waitJob.logs.push({ ts: nowStr(), level: "ok", msg: `✓ Approved by @tanding: "${comment}"` });
+        waitJob.logs.push({ ts: nowStr(), level: "info", msg: "Resuming deployment to [production] cluster..." });
+      }
+      delete r.pendingApproval;
+      renderSidebar();
+      renderRunDetail();
+      toast(`已批准 Run #${r.id}`, `已通过 gh api 放行 production 部署`);
+
+      setTimeout(() => {
+        if (r.status === "cancelled") return;
+        if (waitJob) {
+          waitJob.status = "success";
+          waitJob.duration = "28s";
+          waitJob.logs.push({ ts: nowStr(), level: "ok", msg: "✓ Production rollout completed (6/6 replicas healthy)" });
+        }
+        r.jobs.forEach(j => {
+          if (j.status === "queued") {
+            j.status = "success";
+            j.duration = "12s";
+            j.logs.push({ ts: nowStr(), level: "ok", msg: "✓ Post-release healthchecks passed" });
+          }
+        });
+        r.status = "success";
+        r.duration = "1m 45s";
+        renderSidebar();
+        if (currentRunId === r.id) renderRunDetail();
+        toast(`Run #${r.id} 生产发布成功`, `所有 Jobs 已完成`);
+      }, 2800);
+    }
+
+    function renderRunLogs() {
+      const r = runs.find(x => x.id === currentRunId);
+      if (!r) return;
+      const job = r.jobs[currentJobIdx] || r.jobs[0];
+      const onlyFailed = document.getElementById("onlyFailedCheck").checked;
+      document.getElementById("logJobTitle").textContent = `Job: ${job.name}（gh run view ${r.id} ${onlyFailed ? '--log-failed' : '--log'}）`;
+
+      const lines = onlyFailed ? job.logs.filter(l => l.level === "err" || l.level === "warn") : job.logs;
+      const el = document.getElementById("logStream");
+      if (!lines.length) {
+        el.innerHTML = `<div style="color:#858585;">（当前 Job 无错误/警告日志）</div>`;
+        return;
+      }
+      el.innerHTML = lines.map(l => `
+        <div class="log-line">
+          <span class="log-ts">${l.ts}</span>
+          <span class="log-${l.level}">${escapeHtml(l.msg)}</span>
+        </div>
+      `).join("");
+    }
+
+    function watchCurrentRun() {
+      switchPanel("term");
+      const cmd = `gh run watch ${currentRunId} -R ${REPO} --exit-status`;
+      logGh(cmd, "spawned in terminal");
+      logTerm(`$ ${cmd}`, "cmd-prompt");
+      logTerm(`Refreshing run status every 3 seconds. Press Ctrl+C to quit.`, "log-info");
+    }
+
+    function rerunCurrent(failedOnly) {
+      const r = runs.find(x => x.id === currentRunId);
+      if (!r) return;
+      const cmd = `gh run rerun ${r.id} -R ${REPO}${failedOnly ? ' --failed' : ''}`;
+      logGh(cmd, "exit 0 · 310ms");
+      r.status = "in_progress";
+      r.jobs.forEach(j => { if (!failedOnly || j.status === "failure") j.status = "in_progress"; });
+      renderSidebar();
+      renderRunDetail();
+      toast(`已重跑 #${r.id}`, failedOnly ? "仅重跑失败的 Jobs" : "全量重跑");
+    }
+
+    function cancelCurrentRun() {
+      const r = runs.find(x => x.id === currentRunId);
+      if (!r) return;
+      logGh(`gh run cancel ${r.id} -R ${REPO}`, "exit 0 · 240ms");
+      r.status = "cancelled";
+      r.jobs.forEach(j => { if (j.status === "in_progress" || j.status === "queued") j.status = "cancelled"; });
+      renderSidebar();
+      renderRunDetail();
+      toast(`已取消 #${r.id}`, "已向 GHE 发送取消请求");
+    }
+
+    function refreshAll() {
+      logGh(`gh workflow list -R ${REPO} --json id,name,path,state`, "exit 0 · 195ms");
+      logGh(`gh run list -R ${REPO} --limit 20 --json databaseId,workflowName,status,conclusion,headBranch`, "exit 0 · 260ms");
+      toast("已刷新", "已从 ghe.corp.internal 同步最新 Workflows 与 Runs");
+    }
+
+    function checkAuth() {
+      logGh(`gh auth status --hostname ghe.corp.internal`, "exit 0 · 95ms");
+      toast("GHE 认证正常", "已登录 ghe.corp.internal (账号: tanding, token scopes: repo, workflow)");
+    }
+
+    function openExternal() {
+      logGh(`gh run view ${currentRunId} -R ${REPO} --web`, "exit 0 · 120ms");
+      toast("已在浏览器打开", `https://${REPO}/actions/runs/${currentRunId}`);
+    }
+
+    function switchEditorTab(which) {
+      document.getElementById("tabTrigger").classList.toggle("active", which === "trigger");
+      document.getElementById("tabRun").classList.toggle("active", which === "run");
+      document.getElementById("viewTrigger").classList.toggle("hidden", which !== "trigger");
+      document.getElementById("viewRun").classList.toggle("hidden", which !== "run");
+    }
+
+    function switchPanel(which) {
+      document.getElementById("pTabOutput").classList.toggle("active", which === "output");
+      document.getElementById("pTabTerm").classList.toggle("active", which === "term");
+      document.getElementById("panelOutput").classList.toggle("hidden", which !== "output");
+      document.getElementById("panelTerm").classList.toggle("hidden", which !== "term");
+    }
+
+    function clearPanel() {
+      document.getElementById("panelOutput").innerHTML = "";
+      document.getElementById("panelTerm").innerHTML = "";
+    }
+
+    // Init: 默认展示待审批 Run #1043
+    renderSidebar();
+    renderForm();
+    renderRunDetail();
+    switchEditorTab("run");
+    logGh(`gh auth status --hostname ${GHE_HOST}`, "exit 0 · 88ms");
+    logGh(`gh workflow list -R ${REPO} --json id,name,path,state`, "exit 0 · 210ms");
+    logGh(`gh run list -R ${REPO} --limit 20 --json databaseId,workflowName,status,conclusion,headBranch`, "exit 0 · 245ms");
+    logGh(`gh api --hostname ${GHE_HOST} repos/${OWNER_REPO}/actions/runs/1043/pending_deployments`, "exit 0 · 132ms");
+  </script>
+</body>
+</html>

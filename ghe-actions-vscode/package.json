@@ -1,0 +1,136 @@
+{
+  "name": "ghe-actions",
+  "displayName": "GHE Actions",
+  "description": "Trigger, watch, and approve GitHub Enterprise Actions workflows through the local gh CLI.",
+  "version": "0.1.0",
+  "publisher": "ghe-actions",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tanding0304/ghe-actions-vscode.git"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other"],
+  "activationEvents": [
+    "onStartupFinished",
+    "onView:gheActions.approvals",
+    "onCommand:gheActions.refresh"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "ghe-actions",
+          "title": "GHE Actions",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "ghe-actions": [
+        {
+          "id": "gheActions.approvals",
+          "name": "Pending Approvals"
+        },
+        {
+          "id": "gheActions.workflows",
+          "name": "Workflows"
+        },
+        {
+          "id": "gheActions.runs",
+          "name": "Recent Runs"
+        }
+      ]
+    },
+    "commands": [
+      { "command": "gheActions.refresh", "title": "Refresh", "icon": "$(refresh)", "category": "GHE Actions" },
+      { "command": "gheActions.login", "title": "Sign in with gh", "category": "GHE Actions" },
+      { "command": "gheActions.selectRemote", "title": "Select Git Remote", "category": "GHE Actions" },
+      { "command": "gheActions.openTrigger", "title": "Open Trigger", "category": "GHE Actions" },
+      { "command": "gheActions.openRun", "title": "View Details", "category": "GHE Actions" },
+      { "command": "gheActions.watchRun", "title": "Terminal Watch", "category": "GHE Actions" },
+      { "command": "gheActions.rerun", "title": "Rerun", "category": "GHE Actions" },
+      { "command": "gheActions.rerunFailed", "title": "Rerun Failed Jobs", "category": "GHE Actions" },
+      { "command": "gheActions.cancelRun", "title": "Cancel Run", "category": "GHE Actions" },
+      { "command": "gheActions.openWeb", "title": "Open in Browser", "category": "GHE Actions" },
+      { "command": "gheActions.focusApprovals", "title": "Focus Pending Approvals", "category": "GHE Actions" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "gheActions.refresh", "when": "view =~ /^gheActions\\./", "group": "navigation" },
+        { "command": "gheActions.selectRemote", "when": "view == gheActions.workflows", "group": "navigation" }
+      ],
+      "view/item/context": [
+        { "command": "gheActions.openTrigger", "when": "view == gheActions.workflows && viewItem == workflow", "group": "inline" },
+        { "command": "gheActions.openRun", "when": "view == gheActions.approvals && viewItem == run", "group": "inline" },
+        { "command": "gheActions.openRun", "when": "view == gheActions.runs && viewItem == run", "group": "0_view" },
+        { "command": "gheActions.watchRun", "when": "view =~ /^gheActions\\.(runs|approvals)$/ && viewItem == run", "group": "0_view" },
+        { "command": "gheActions.rerunFailed", "when": "view == gheActions.runs && viewItem == run", "group": "1_run" },
+        { "command": "gheActions.rerun", "when": "view == gheActions.runs && viewItem == run", "group": "1_run" },
+        { "command": "gheActions.cancelRun", "when": "view =~ /^gheActions\\.(runs|approvals)$/ && viewItem == run", "group": "1_run" },
+        { "command": "gheActions.openWeb", "when": "view =~ /^gheActions\\.(runs|approvals)$/ && viewItem == run", "group": "2_web" }
+      ]
+    },
+    "configuration": {
+      "title": "GHE Actions",
+      "properties": {
+        "gheActions.ghPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the gh CLI. Empty uses gh on PATH, then /opt/homebrew/bin/gh and /usr/local/bin/gh."
+        },
+        "gheActions.pollIntervalMs": {
+          "type": "number",
+          "default": 8000,
+          "minimum": 3000,
+          "description": "How often to refresh runs while the window is focused and a run is queued, in progress, or waiting."
+        },
+        "gheActions.remote": {
+          "type": "string",
+          "default": "origin",
+          "description": "Git remote used to resolve the GHE repository."
+        },
+        "gheActions.repository": {
+          "type": "string",
+          "default": "",
+          "description": "Override the repository as host/owner/repo. Empty uses the selected git remote."
+        },
+        "gheActions.zones.cnFilePrefix": {
+          "type": "string",
+          "default": "cn-",
+          "description": "Workflow files whose names start with this prefix are grouped as CN."
+        },
+        "gheActions.zones.cnNameToken": {
+          "type": "string",
+          "default": "CN",
+          "description": "Workflow names containing this token are grouped as CN."
+        },
+        "gheActions.zones.dangerKeyword": {
+          "type": "string",
+          "default": "destroy",
+          "description": "Workflow file names or names containing this keyword are grouped as Danger."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "test": "tsx --test test/*.test.ts",
+    "package": "npm run build && vsce package --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.3.2",
+    "esbuild": "^0.25.5",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  },
+  "dependencies": {
+    "yaml": "^2.8.0"
+  }
+}
